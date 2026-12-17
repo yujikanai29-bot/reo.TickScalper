@@ -1,0 +1,14 @@
+{
+  "pip_size": 0.1,
+  "poll_interval_ms": 1,
+  "refresh_ms": 500,
+  "window_sec": 60,
+  "lag_step_ms": 10,
+  "max_lag_ms": 1000,
+  "log_dir": "logs",
+  "log_ticks": false,
+  "brokers": [
+    {"name": "BrokerA", "terminal_path": "C:\\MT5\\BrokerA\\terminal64.exe", "symbol": "XAUUSD"},
+    {"name": "BrokerB", "terminal_path": "C:\\MT5\\BrokerB\\terminal64.exe", "symbol": "GOLD"}
+  ]
+}
