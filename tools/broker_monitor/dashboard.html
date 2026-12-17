@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ブローカー遅延モニター</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --card: #fff; --ink: #1f2937; --sub: #6b7280; --line: #e5e7eb;
+    --ok: #15803d; --ok-bg: #e7f6ec;
+    --warn: #b45309; --warn-bg: #fff3dc;
+    --bad: #dc2626; --bad-bg: #fde7e7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px;
+           flex-wrap: wrap; padding: 12px 24px; background: #fff; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 18px; }
+  .clock { color: var(--sub); font-size: 13px; }
+  .spacer { flex: 1; }
+  .conn { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); }
+  .conn.off { background: var(--bad-bg); color: var(--bad); }
+  button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+           border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  label.chk { font-size: 13px; color: var(--sub); display: flex; align-items: center; gap: 6px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 60px; }
+
+  .banner { border: 2px solid; border-radius: 14px; padding: 16px 20px; margin-bottom: 24px; }
+  .banner.l0 { background: var(--ok-bg); border-color: var(--ok); }
+  .banner.l1 { background: var(--warn-bg); border-color: var(--warn); }
+  .banner.l2 { background: var(--bad-bg); border-color: var(--bad); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,.35); } 50% { box-shadow: 0 0 0 8px rgba(220,38,38,0); } }
+  .banner .head { font-size: 22px; font-weight: 800; }
+  .banner .head small { font-size: 14px; font-weight: 400; color: var(--sub); margin-left: 8px; }
+  .banner ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  .banner li { padding: 8px 0; border-top: 1px solid rgba(0,0,0,.08); }
+  .banner li b { font-size: 16px; }
+  .banner li .d { font-size: 13px; color: #374151; margin-top: 2px; }
+  .banner li .t { font-size: 12px; color: var(--sub); margin-left: 6px; font-weight: 400; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+         background: var(--ink); color: #fff; margin-right: 6px; vertical-align: 2px; }
+  .lv { display: inline-block; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 6px; margin-right: 6px; }
+  .lv1 { background: var(--warn); color: #fff; } .lv2 { background: var(--bad); color: #fff; }
+
+  section.inst { margin-bottom: 28px; }
+  section.inst h2 { font-size: 20px; margin: 0 0 10px; display: flex; align-items: baseline; gap: 10px; }
+  section.inst h2 small { font-size: 13px; color: var(--sub); font-weight: 400; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card.l1 { border-color: var(--warn); }
+  .card.l2 { border-color: var(--bad); box-shadow: 0 0 0 4px var(--bad-bg); }
+  .card .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card .name { font-weight: 800; font-size: 16px; }
+  .card .sym { font-size: 12px; color: var(--sub); }
+  .pill { font-size: 13px; font-weight: 800; padding: 3px 12px; border-radius: 999px; white-space: nowrap; }
+  .pill.l0 { background: var(--ok-bg); color: var(--ok); }
+  .pill.l1 { background: var(--warn); color: #fff; }
+  .pill.l2 { background: var(--bad); color: #fff; }
+  .price { font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 700; margin: 10px 0 6px; }
+  .price span { color: var(--sub); font-weight: 400; font-size: 14px; margin: 0 4px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0;
+         border-top: 1px solid var(--line); font-size: 14px; }
+  .row .k { color: var(--sub); }
+  .row .v { font-variant-numeric: tabular-nums; font-weight: 700; text-align: right; }
+  .row .v small { font-weight: 400; color: var(--sub); }
+  .v.c1 { color: var(--warn); } .v.c2 { color: var(--bad); } .v.c0 { color: var(--ok); }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin: 2px 0 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; transition: width .3s; }
+
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; }
+  .panel h3 { margin: 0 0 8px; font-size: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sub); font-weight: 600; border-top: none; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .empty { color: var(--sub); font-size: 13px; padding: 8px 0; }
+  details summary { cursor: pointer; font-weight: 700; }
+  details p, details li { font-size: 14px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ブローカー遅延モニター</h1>
+  <span class="conn" id="conn">接続中</span>
+  <span class="clock" id="clock">--:--:--</span>
+  <span class="spacer"></span>
+  <label class="chk"><input type="checkbox" id="chime"> 注意でも音を鳴らす</label>
+  <button id="soundBtn">🔔 音と通知をオンにする</button>
+</header>
+<main>
+  <div class="banner l0" id="banner"><div class="head">読み込み中…</div></div>
+  <div id="insts"></div>
+  <div class="panel">
+    <h3>できごとの記録</h3>
+    <div id="events"></div>
+  </div>
+  <div class="panel">
+    <details>
+      <summary>画面の見方</summary>
+      <ul>
+        <li><b>遅れ</b>：その銘柄で一番速くレートが届く会社を 0ms として、何ms遅れて価格が動くか。あなたのPC（VPS）で受け取った時刻で比べています。直近10秒の値動きから計算するので、遅れが始まってから表示まで数秒かかります。</li>
+        <li><b>スプレッド</b>：今のスプレッドと、直近5分の「いつもの値」。</li>
+        <li><b>他社とのズレ</b>：他社の価格の真ん中と比べた差から、普段からある差を引いたもの。0に近いほど普段どおりです。</li>
+        <li><b>最終受信</b>：最後に価格が届いてから何秒たったか。他社が動いているのに止まっていれば「止まっています」と知らせます。</li>
+        <li><b>ping</b>：MT5が測っている、ブローカーのサーバーまでの往復時間。</li>
+        <li><b>色</b>：緑＝正常、オレンジ＝注意、赤＝警告。赤になると音（3回）とデスクトップ通知でお知らせします。</li>
+        <li><b>★取引口座</b>：設定の main_broker に指定した、あなたが実際に取引している口座です。</li>
+      </ul>
+      <p>音はブラウザの仕様上、最初に「音と通知をオンにする」を1回押す必要があります。この画面を開いたままにしておけば、別のアプリを使っていても通知が出ます。</p>
+    </details>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LV = ["正常", "注意", "警告"];
+
+let soundOn = false, ctx = null, seen = new Map(), first = true;
+
+function beep(freq, count) {
+  if (!ctx || !soundOn) return;
+  for (let i = 0; i < count; i++) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    const t = ctx.currentTime + i * 0.28;
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + 0.24);
+  }
+}
+function notify(a) {
+  if (!soundOn || !("Notification" in window) || Notification.permission !== "granted") return;
+  new Notification((a.level === 2 ? "🚨 警告: " : "⚠️ 注意: ") + a.title, { body: a.detail, tag: "alert-" + a.id });
+}
+$("#soundBtn").onclick = async () => {
+  soundOn = !soundOn;
+  if (soundOn) {
+    ctx = ctx || new AudioContext();
+    await ctx.resume();
+    beep(660, 1);
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+  }
+  $("#soundBtn").classList.toggle("on", soundOn);
+  $("#soundBtn").textContent = soundOn ? "🔔 音と通知：オン" : "🔔 音と通知をオンにする";
+};
+
+function fmt(v, d) { return v == null ? "—" : Number(v).toFixed(d); }
+function lagCell(b, inst, step) {
+  if (b.lag == null) return { txt: "測定中…", cls: "", w: 0, col: "var(--line)" };
+  const lv = b.lag >= inst.lag_alert_ms ? 2 : b.lag >= inst.lag_warn_ms ? 1 : 0;
+  const col = ["var(--ok)", "var(--warn)", "var(--bad)"][lv];
+  const w = Math.min(100, (b.lag / (inst.lag_alert_ms * 1.5)) * 100);
+  const txt = b.lag < step ? "最速" : Math.round(b.lag) + " ms";
+  return { txt, cls: "c" + lv, w, col };
+}
+function ageText(ms) {
+  if (ms == null) return "—";
+  return ms < 1000 ? "たった今" : (ms / 1000).toFixed(1) + " 秒前";
+}
+
+function renderCards(s) {
+  return s.instruments.map((inst) => {
+    const cards = inst.brokers.map((b) => {
+      const lc = lagCell(b, inst, s.lag_step_ms);
+      const status = b.error ? "エラー" : b.connected === false ? "接続なし" : LV[b.level];
+      const ageCls = b.age != null && b.age > 2000 ? (b.age > 5000 ? "c2" : "c1") : "";
+      const gapCls = b.gap != null && Math.abs(b.gap) >= 1 ? "c1" : "";
+      const spCls = b.spread != null && b.spread_base && b.spread / b.spread_base >= 2 ? "c1" : "";
+      return `
+      <div class="card l${b.level}">
+        <div class="top">
+          <div><div class="name">${b.main ? '<span class="tag">★取引口座</span>' : ""}${esc(b.name)}</div>
+               <div class="sym">${esc(b.symbol)}</div></div>
+          <span class="pill l${b.error || b.connected === false ? 2 : b.level}">${status}</span>
+        </div>
+        <div class="price">${fmt(b.bid, inst.digits)}<span>/</span>${fmt(b.ask, inst.digits)}</div>
+        <div class="row"><span class="k">遅れ</span><span class="v ${lc.cls}">${lc.txt}
+          ${b.lag_max5m != null ? `<small>（5分最大 ${Math.round(b.lag_max5m)}ms）</small>` : ""}</span></div>
+        <div class="bar"><i style="width:${lc.w}%;background:${lc.col}"></i></div>
+        <div class="row"><span class="k">スプレッド</span><span class="v ${spCls}">${fmt(b.spread, 1)} pips
+          ${b.spread_base ? `<small>（いつも ${fmt(b.spread_base, 1)}）</small>` : ""}</span></div>
+        <div class="row"><span class="k">他社とのズレ</span><span class="v ${gapCls}">${b.gap == null ? "—" : (b.gap >= 0 ? "+" : "") + b.gap.toFixed(1) + " pips"}</span></div>
+        <div class="row"><span class="k">最終受信</span><span class="v ${ageCls}">${ageText(b.age)}</span></div>
+        <div class="row"><span class="k">ping</span><span class="v">${b.ping == null ? "—" : Math.round(b.ping) + " ms"}</span></div>
+      </div>`;
+    }).join("");
+    return `<section class="inst"><h2>${esc(inst.label)} <small>${inst.brokers.length}社を比較</small></h2>
+            <div class="cards">${cards}</div></section>`;
+  }).join("");
+}
+
+function renderBanner(s) {
+  const reds = s.alerts.filter((a) => a.level === 2).length;
+  const yel = s.alerts.filter((a) => a.level === 1).length;
+  const lvl = reds ? 2 : yel ? 1 : 0;
+  const b = $("#banner");
+  b.className = "banner l" + lvl;
+  const monitored = s.instruments.map((i) => `${i.label} ${i.brokers.length}社`).join(" / ");
+  let head;
+  if (lvl === 0) head = `✅ すべて正常です<small>監視中：${esc(monitored)}</small>`;
+  else if (lvl === 1) head = `⚠️ 注意 ${yel}件`;
+  else head = `🚨 警告 ${reds}件${yel ? `　⚠️ 注意 ${yel}件` : ""}`;
+  const items = s.alerts.map((a) => `
+    <li><span class="lv lv${a.level}">${LV[a.level]}</span>${a.main ? '<span class="tag">★取引口座</span>' : ""}
+      <b>${esc(a.title)}</b><span class="t">${esc(a.since)} から</span>
+      <div class="d">${esc(a.detail)}</div></li>`).join("");
+  b.innerHTML = `<div class="head">${head}</div>${items ? `<ul>${items}</ul>` : ""}`;
+  document.title = lvl === 2 ? `🚨 警告 ${reds}件 | 遅延モニター` : lvl === 1 ? `⚠️ 注意 ${yel}件 | 遅延モニター` : "✅ 正常 | 遅延モニター";
+}
+
+function renderEvents(s) {
+  if (!s.events.length) { $("#events").innerHTML = '<div class="empty">まだ何も起きていません。</div>'; return; }
+  const rows = s.events.map((e) => {
+    const lvl = e.type === "解消" ? `<span style="color:var(--ok);font-weight:700">解消</span>`
+      : `<span class="lv lv${e.level}">${e.type === "悪化" ? "悪化" : LV[e.level]}</span>`;
+    return `<tr><td class="num">${esc(e.time)}</td><td>${lvl}</td>
+      <td>${e.main ? '<span class="tag">★</span>' : ""}${esc(e.title)}</td>
+      <td class="num">${e.duration == null ? "" : e.duration < 1 ? "1秒未満" : e.duration + " 秒続いた"}</td></tr>`;
+  }).join("");
+  $("#events").innerHTML = `<table><thead><tr><th>時刻</th><th>種類</th><th>内容</th><th>継続</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function handleSounds(s) {
+  const next = new Map();
+  let red = null, yellow = null;
+  for (const a of s.alerts) {
+    const prev = seen.get(a.id);
+    if (!first) {
+      if (a.level === 2 && prev !== 2) red = red || a;
+      else if (a.level === 1 && prev === undefined) yellow = yellow || a;
+    }
+    next.set(a.id, a.level);
+  }
+  seen = next; first = false;
+  if (red) { beep(880, 3); notify(red); }
+  else if (yellow && $("#chime").checked) { beep(620, 1); notify(yellow); }
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    const s = await r.json();
+    $("#conn").className = "conn"; $("#conn").textContent = "接続中";
+    $("#clock").textContent = "最終更新 " + s.time;
+    if (s.instruments) {
+      handleSounds(s);
+      renderBanner(s);
+      $("#insts").innerHTML = renderCards(s);
+      renderEvents(s);
+    }
+  } catch (e) {
+    $("#conn").className = "conn off"; $("#conn").textContent = "モニター停止中";
+  }
+  setTimeout(poll, 500);
+}
+poll();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "main_broker": "BrokerA",
+  "brokers": [
+    {
+      "name": "BrokerA",
+      "terminal_path": "C:\\MT5\\BrokerA\\terminal64.exe",
+      "symbols": {"GOLD": "XAUUSD", "USDJPY": "USDJPY"}
+    },
+    {
+      "name": "BrokerB",
+      "terminal_path": "C:\\MT5\\BrokerB\\terminal64.exe",
+      "symbols": {"GOLD": "GOLD", "USDJPY": "USDJPY"}
+    }
+  ],
+  "instruments": {
+    "GOLD":   {"lag_warn_ms": 100, "lag_alert_ms": 200, "gap_warn_pips": 1.5, "gap_alert_pips": 3.0},
+    "USDJPY": {"lag_warn_ms": 100, "lag_alert_ms": 200, "gap_warn_pips": 0.5, "gap_alert_pips": 1.0}
+  },
+  "ping_warn_ms": 150,
+  "ping_alert_ms": 300,
+  "pc_beep": true,
+  "port": 8765
+}
